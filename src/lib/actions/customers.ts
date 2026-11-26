@@ -3,7 +3,7 @@
 import { safe } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { lastWorkday, manilaToday, shiftDays, stepWorkday } from "@/lib/dates";
-import { amountFor } from "@/lib/format";
+import { amountFor, titleCase } from "@/lib/format";
 import { db } from "@/lib/supabase/server";
 import type { Customer } from "@/lib/supabase/types";
 
@@ -89,7 +89,7 @@ export async function getAreas(): Promise<string[]> {
 }
 
 export const saveCustomer = safe(async (input: CustomerInput): Promise<Customer> => {
-  const name = input.name.trim().replace(/\s+/g, " ");
+  const name = titleCase(input.name);
   if (!name) throw new Error("Customer name is required.");
   if (!input.driverId) throw new Error("Pick a driver for this customer.");
   const containers = input.containersOut ?? 0;
@@ -109,8 +109,8 @@ export const saveCustomer = safe(async (input: CustomerInput): Promise<Customer>
     name,
     driver_id: input.driverId,
     phone: input.phone?.trim() || null,
-    address: input.address?.trim() || null,
-    area: input.area?.trim().replace(/\s+/g, " ") || null,
+    address: titleCase(input.address ?? "") || null,
+    area: titleCase(input.area ?? "") || null,
     containers_out: containers,
     price_per_gallon: price,
     price_qty: dealQty,

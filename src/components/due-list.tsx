@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
-import { CheckCircle, Phone } from "@phosphor-icons/react/dist/ssr";
+import { CheckCircle, Copy, Phone } from "@phosphor-icons/react/dist/ssr";
+import { toast } from "sonner";
 import { CallButton } from "@/components/call-button";
 import { DropletStatus } from "@/components/droplet-status";
 import { PageHeader } from "@/components/page-header";
 import { Segmented } from "@/components/segmented";
 import { stepWorkday } from "@/lib/dates";
-import { gal } from "@/lib/format";
+import { dueText, gal } from "@/lib/format";
 import type { Customer, Driver } from "@/lib/supabase/types";
 
 const sumGallons = (rows: Customer[]) => rows.reduce((sum, c) => sum + Number(c.usual_gallons ?? 0), 0);
@@ -90,6 +91,26 @@ export function DueList({
       <div>
         <PageHeader
           title="Due"
+          action={
+            toLoad.length > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const name = drivers.find((d) => d.id === driverId)?.name ?? null;
+                  try {
+                    await navigator.clipboard.writeText(dueText(toLoad, today, name));
+                    toast.success(`Copied ${toLoad.length} customers. Paste it in the chat.`);
+                  } catch {
+                    toast.error("Could not copy. Try again.");
+                  }
+                }}
+                className="press flex h-11 shrink-0 items-center gap-1.5 rounded-pill bg-tint px-4 font-display text-[0.9375rem] font-semibold text-deep-blue"
+              >
+                <Copy size={18} weight="bold" />
+                Copy list
+              </button>
+            )
+          }
           sub={
             toLoad.length ? `About ${gal(sumGallons(toLoad))} to load today` : "Nobody is expected to order today"
           }

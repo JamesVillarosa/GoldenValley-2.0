@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountFor, gal, peso, priceLabel } from "@/lib/format";
+import { amountFor, dueText, titleCase, gal, peso, priceLabel } from "@/lib/format";
 
 const deal = { price_per_gallon: 20, price_qty: 3, deal_price: 50 };
 
@@ -26,5 +26,24 @@ describe("labels", () => {
   });
   it("shows the deal in the price label", () => {
     expect(priceLabel(deal)).toBe("₱20 each, ₱50 for 3 gallons");
+  });
+});
+
+describe("dueText", () => {
+  it("lists each customer on its own line under a heading", () => {
+    const rows = [
+      { name: "Ana", usual_gallons: 3, area: "Mabuhay", address: null, phone: "0917" },
+      { name: "Ben", usual_gallons: null, area: null, address: "Lot 2", phone: null },
+    ];
+    expect(dueText(rows, "2026-11-27", "Jun")).toBe(
+      "Due Fri Nov 27 (Jun): about 3 gallons\n1. Ana - 3 gallons - Mabuhay - 0917\n2. Ben - Lot 2"
+    );
+  });
+});
+
+describe("titleCase", () => {
+  it("capitalizes every word and keeps the rest as typed", () => {
+    expect(titleCase("  juan  dela cruz JR ")).toBe("Juan Dela Cruz JR");
+    expect(titleCase("sto. niño (lot-2b)")).toBe("Sto. Niño (Lot-2b)");
   });
 });

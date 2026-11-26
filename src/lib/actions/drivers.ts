@@ -2,6 +2,7 @@
 
 import { safe } from "@/lib/result";
 import { revalidatePath } from "next/cache";
+import { titleCase } from "@/lib/format";
 import { db } from "@/lib/supabase/server";
 import type { Bonus, Driver } from "@/lib/supabase/types";
 
@@ -30,7 +31,7 @@ export interface DriverInput {
 }
 
 export const saveDriver = safe(async (input: DriverInput): Promise<void> => {
-  const name = input.name.trim();
+  const name = titleCase(input.name);
   if (!name) throw new Error("Driver name is required.");
   if (!Number.isFinite(input.baseSalary) || input.baseSalary < 0) {
     throw new Error("Base salary must be 0 or more.");

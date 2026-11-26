@@ -1,3 +1,11 @@
+import { format, parseISO } from "date-fns";
+import type { Customer } from "@/lib/supabase/types";
+
+/** "juan dela cruz" -> "Juan Dela Cruz": capitalizes the first letter of every
+ * word, collapses spaces, and leaves the other letters as typed (keeps "JR"). */
+export const titleCase = (s: string) =>
+  s.trim().replace(/\s+/g, " ").replace(/(^|[\s(-])(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase());
+
 export const peso = (n: number) =>
   `${n < 0 ? "-" : ""}₱${Math.abs(Number(n)).toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
 
@@ -25,3 +33,15 @@ export function amountFor(gallons: number, pricing: Pricing | null | undefined, 
 export const priceLabel = (pricing: Pricing) =>
   `${peso(Number(pricing.price_per_gallon))} each` +
   (pricing.price_qty > 1 && pricing.deal_price != null ? `, ${peso(pricing.deal_price)} for ${gal(pricing.price_qty)}` : "");
+
+type DueRow = Pick<Customer, "name" | "usual_gallons" | "area" | "address" | "phone">;
+
+/** The list a driver gets by chat: a heading, then one line per customer. */
+export function dueText(rows: DueRow[], day: string, driverName: string | null) {
+  const total = rows.reduce((sum, c) => sum + Number(c.usual_gallons ?? 0), 0);
+  const head = `Due ${format(parseISO(day), "EEE MMM d")}${driverName ? ` (${driverName})` : ""}: about ${gal(total)}`;
+  const lines = rows.map((c, i) =>
+    [`${i + 1}. ${c.name}`, c.usual_gallons != null && gal(c.usual_gallons), c.area || c.address, c.phone].filter(Boolean).join(" - ")
+  );
+  return [head, ...lines].join("\n");
+}
