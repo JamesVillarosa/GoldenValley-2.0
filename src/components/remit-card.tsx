@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash } from "@phosphor-icons/react/dist/ssr";
+import { Check, Plus, Trash } from "@phosphor-icons/react/dist/ssr";
 import { deleteExpense, recordPayout, undoPayout } from "@/lib/actions/client";
 import { getOwed } from "@/lib/actions/reports";
 import type { Deduction } from "@/lib/actions/reports";
@@ -111,17 +111,9 @@ export function RemitCard({
           </div>
         ))}
         {owed > 0 && (
-          <div className="flex items-center justify-between gap-2">
-            <dt className="min-w-0 flex-1 truncate text-ink-muted">Salary to keep</dt>
+          <div className="flex justify-between gap-3 py-1">
+            <dt className="text-ink-muted">Salary {driver.name} keeps</dt>
             <dd className="num font-medium">- {peso(Math.round(owed * 100) / 100)}</dd>
-            <button
-              type="button"
-              disabled={paying}
-              onClick={paySalary}
-              className="press -mr-1 h-9 shrink-0 rounded-pill bg-tint px-3 text-sm font-semibold text-deep-blue disabled:opacity-60"
-            >
-              Mark paid
-            </button>
           </div>
         )}
         {toManager > 0 && (
@@ -135,7 +127,7 @@ export function RemitCard({
           </p>
         )}
       </dl>
-      <div className="border-t border-border px-2">
+      <div className="flex items-center justify-between gap-2 border-t border-border px-2">
         <ExpenseButton
           today={today}
           date={date}
@@ -147,6 +139,17 @@ export function RemitCard({
           <Plus size={16} weight="bold" />
           Expense or bale
         </ExpenseButton>
+        {owed > 0 && (
+          <button
+            type="button"
+            disabled={paying}
+            onClick={paySalary}
+            className="press my-2 flex h-10 items-center gap-1.5 rounded-pill bg-deep-blue px-4 font-display text-[0.9375rem] font-semibold text-white disabled:opacity-60"
+          >
+            <Check size={16} weight="bold" />
+            Salary given
+          </button>
+        )}
       </div>
 
       <ConfirmDialog
