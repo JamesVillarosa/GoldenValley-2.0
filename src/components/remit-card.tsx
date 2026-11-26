@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Trash } from "@phosphor-icons/react/dist/ssr";
-import { deleteExpense, undoPayout } from "@/lib/actions/client";
+import { deleteExpense, recordPayout, undoPayout } from "@/lib/actions/client";
+import { getOwed } from "@/lib/actions/reports";
 import type { Deduction } from "@/lib/actions/reports";
 import type { DriverDelivery } from "@/lib/actions/transactions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -12,7 +13,8 @@ import { peso } from "@/lib/format";
 import type { Driver } from "@/lib/supabase/types";
 
 /** The cash a driver hands over at the end of the day: what customers paid,
- * minus what the driver spent from it (expenses and bale). */
+ * minus what the driver spent from it (expenses and bale) and the salary the
+ * driver keeps from it. Salary comes from the database (`driver_owed`). */
 export function RemitCard({
   driver,
   drivers,
@@ -38,13 +40,40 @@ export function RemitCard({
   const toManager = deliveries.reduce((sum, d) => sum + (d.paid_to_manager ? amountOf(d) : 0), 0);
   const unpaid = deliveries.reduce((sum, d) => sum + (d.paid ? 0 : d.gallons * d.unit_price), 0);
   const spent = deductions.reduce((sum, d) => sum + d.amount, 0);
-  const remit = collected - spent;
+  const gallons = deliveries.reduce((sum, d) => sum + Number(d.gallons), 0);
+  // Salary still owed as of this day; read again whenever the day's gallons
+  // or deductions change, since both move it.
+  const [owed, setOwed] = useState(0);
+  const [paying, setPaying] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getOwed(date)
+      .then((rows) => !cancelled && setOwed(Math.max(0, Number(rows.find((r) => r.driver_id === driver.id)?.owed ?? 0))))
+      .catch(() => !cancelled && setOwed(0));
+    return () => {
+      cancelled = true;
+    };
+  }, [driver.id, date, gallons, deductions]);
+  const remit = collected - spent - owed;
+
+  async function paySalary() {
+    setPaying(true);
+    try {
+      const paid = await recordPayout(driver.id, date);
+      toast.success(`${peso(paid)} salary marked paid`);
+      onChanged();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      setPaying(false);
+    }
+  }
 
   async function remove() {
     const item = removing!;
     setRemoving(null);
     try {
-      await (item.kind === "bale" ? undoPayout(item.id) : deleteExpense(item.id));
+      await (item.kind === "expense" ? deleteExpense(item.id) : undoPayout(item.id));
       toast("Removed");
       onChanged();
     } catch (error) {
@@ -81,6 +110,20 @@ export function RemitCard({
             </button>
           </div>
         ))}
+        {owed > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <dt className="min-w-0 flex-1 truncate text-ink-muted">Salary to keep</dt>
+            <dd className="num font-medium">- {peso(Math.round(owed * 100) / 100)}</dd>
+            <button
+              type="button"
+              disabled={paying}
+              onClick={paySalary}
+              className="press -mr-1 h-9 shrink-0 rounded-pill bg-tint px-3 text-sm font-semibold text-deep-blue disabled:opacity-60"
+            >
+              Mark paid
+            </button>
+          </div>
+        )}
         {toManager > 0 && (
           <p className="py-1 text-sm text-ink-muted">
             {peso(Math.round(toManager * 100) / 100)} paid to the manager is not part of the remit.
@@ -109,7 +152,13 @@ export function RemitCard({
       <ConfirmDialog
         open={!!removing}
         title={`Remove ${removing?.label ?? ""}?`}
-        description={removing ? `${peso(removing.amount)} goes back into what ${driver.name} remits.` : ""}
+        description={
+          !removing
+            ? ""
+            : removing.kind === "salary"
+              ? `${peso(removing.amount)} of ${driver.name}'s salary becomes unpaid again.`
+              : `${peso(removing.amount)} goes back into what ${driver.name} remits.`
+        }
         confirmLabel="Remove"
         danger
         onConfirm={remove}

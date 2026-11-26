@@ -3,6 +3,7 @@
 import { safe } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { manilaToday } from "@/lib/dates";
+import { titleCase } from "@/lib/format";
 import { db } from "@/lib/supabase/server";
 import type { Bonus, Expense, Payout } from "@/lib/supabase/types";
 
@@ -125,22 +126,26 @@ export interface Deduction {
   id: string;
   label: string;
   amount: number;
-  kind: "expense" | "bale";
+  kind: "expense" | "bale" | "salary";
 }
 
-/** What a driver paid out of the day's collection: expenses and bale. Both
- * come off the cash the driver hands over at the end of the day. */
+/** What a driver paid out of the day's collection: expenses, bale and salary
+ * kept. All come off the cash the driver hands over at the end of the day. */
 export async function getDriverDeductions(driverId: string, date: string): Promise<Deduction[]> {
   const supabase = await db();
   const [spent, bale] = await Promise.all([
     supabase.from("expenses").select("id, category, amount").eq("driver_id", driverId).eq("spent_on", date),
-    supabase.from("payouts").select("id, amount").eq("driver_id", driverId).eq("kind", "advance").eq("period_to", date),
+    supabase.from("payouts").select("id, amount, kind").eq("driver_id", driverId).eq("period_to", date),
   ]);
   if (spent.error) throw new Error(spent.error.message);
   if (bale.error) throw new Error(bale.error.message);
   return [
     ...(spent.data ?? []).map((e) => ({ id: e.id, label: e.category, amount: Number(e.amount), kind: "expense" as const })),
-    ...(bale.data ?? []).map((p) => ({ id: p.id, label: "Bale", amount: Number(p.amount), kind: "bale" as const })),
+    ...(bale.data ?? []).map((p) =>
+      p.kind === "advance"
+        ? { id: p.id, label: "Bale", amount: Number(p.amount), kind: "bale" as const }
+        : { id: p.id, label: "Salary paid", amount: Number(p.amount), kind: "salary" as const }
+    ),
   ];
 }
 
@@ -173,7 +178,7 @@ export const addExpense = safe(async (input: {
   }
   const supabase = await db();
   const { error } = await supabase.from("expenses").insert({
-    category: input.category.trim(),
+    category: titleCase(input.category),
     amount: input.amount,
     spent_on: input.date,
     monthly: input.monthly,
@@ -189,3 +194,23 @@ export const deleteExpense = safe(async (expenseId: string): Promise<void> => {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 });
+
+export interface ManagerDay {
+  day: string;
+  sales: number;
+  unpaid: number;
+  unpaid_amount: number;
+  /** Manila time the first sale was typed, e.g. "07:04 am" */
+  first_entry: string | null;
+  /** Sales typed on a later day than they were delivered */
+  late: number;
+  checked_at: string | null;
+}
+
+/** One row per open day: how the manager kept the books (see `manager_log`). */
+export async function getManagerLog(from: string, to: string): Promise<ManagerDay[]> {
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("manager_log", { p_from: from, p_to: to });
+  if (error) throw new Error(error.message);
+  return data;
+}
