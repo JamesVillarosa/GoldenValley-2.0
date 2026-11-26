@@ -8,15 +8,15 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/", label: "Deliver", icon: Drop },
   { href: "/due", label: "Due", icon: CalendarCheck },
-  { href: "/history", label: "History", icon: ClockCounterClockwise },
   { href: "/salary", label: "Salary", icon: Wallet },
+  { href: "/history", label: "History", icon: ClockCounterClockwise },
   { href: "/dashboard", label: "Dashboard", icon: ChartBar },
   { href: "/customers", label: "Customers", icon: UsersThree },
 ] as const;
 
 export function BottomNav() {
   const pathname = usePathname();
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname === "/monitor") return null;
 
   return (
     <nav

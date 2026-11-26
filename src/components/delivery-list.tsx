@@ -38,28 +38,14 @@ export function DeliveryList({
   async function apply(
     next: (rows: DriverDelivery[]) => DriverDelivery[],
     save: () => Promise<void>,
-    done: string | { text: string; action: { label: string; onClick: () => void } }
+    done: string
   ) {
     setAsk(null);
     const before = rows;
     setRows(next(rows));
     try {
       await save();
-      if (typeof done === "string") toast(done);
-      else
-        toast(done.text, {
-          action: done.action,
-          duration: 6000,
-          actionButtonStyle: {
-            background: "#fff",
-            color: "var(--color-deep-blue)",
-            borderRadius: 999,
-            height: 36,
-            padding: "0 16px",
-            fontSize: 14,
-            fontWeight: 600,
-          },
-        });
+      toast(done);
     } catch (error) {
       setRows(before);
       toast.error(error instanceof Error ? error.message : "Could not save. Check your signal.");
@@ -85,11 +71,9 @@ export function DeliveryList({
   function markPaid(row: DriverDelivery, toManager: boolean) {
     const change = (list: DriverDelivery[]) =>
       list.map((r) => (r.id === row.id ? { ...r, paid: true, paid_to_manager: toManager } : r));
-    // Paid to the driver is the usual case; the toast offers the manager.
-    const done = toManager
-      ? "Paid to the manager"
-      : { text: "Paid to the driver", action: { label: "To manager", onClick: () => markPaid(row, true) } };
-    apply(change, () => setPaid(row.id, true, toManager), done);
+    // Paid to the driver is the usual case. The rare manager payment is set by
+    // tapping the Paid button, so no prompt follows every tap.
+    apply(change, () => setPaid(row.id, true, toManager), toManager ? "Paid to the manager" : "Paid to the driver");
   }
 
   const amount = tx ? peso(tx.gallons * tx.unit_price) : "";
