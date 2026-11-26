@@ -214,3 +214,18 @@ export async function getManagerLog(from: string, to: string): Promise<ManagerDa
   if (error) throw new Error(error.message);
   return data;
 }
+
+export interface CustomerActivity {
+  customer_id: string;
+  gallons: number;
+  orders: number;
+  unpaid: number;
+}
+
+/** Gallons, orders and unpaid orders per customer over a period. */
+export async function getCustomerActivity(from: string, to: string): Promise<CustomerActivity[]> {
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("customer_activity", { p_from: from, p_to: to });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

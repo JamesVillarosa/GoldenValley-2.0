@@ -16,7 +16,7 @@ export function PeriodNav({
   range: Range;
   periods?: readonly Period[];
 }) {
-  const href = (p: Period, d?: string) => `${path}?p=${p}${d ? `&d=${d}` : ""}`;
+  const href = (p: Period, d?: string) => `${path}${path.includes("?") ? "&" : "?"}p=${p}${d ? `&d=${d}` : ""}`;
   const atPresent = range.to >= lastWorkday();
 
   return (
