@@ -2,6 +2,8 @@
 
 import { safe } from "@/lib/result";
 import { revalidatePath } from "next/cache";
+import { format, parseISO } from "date-fns";
+import { isLocked } from "@/lib/alarm";
 import { isClosed, manilaToday } from "@/lib/dates";
 import { amountFor, type Pricing } from "@/lib/format";
 import { db } from "@/lib/supabase/server";
@@ -37,6 +39,16 @@ export const saveTransaction = safe(async (input: SaveTransactionInput): Promise
   if (isClosed(input.date)) throw new Error("The station is closed on Sundays. Pick another day.");
 
   const supabase = await db();
+  // Today's sales wait until the last day's are marked (see unpaid_locked).
+  if (input.date === today) {
+    const { data: unpaid, error: lockError } = await supabase.rpc("unpaid_day", { p_today: today });
+    if (lockError) throw new Error(lockError.message);
+    if (unpaid && isLocked(unpaid.sales, unpaid.unpaid)) {
+      throw new Error(
+        `${unpaid.unpaid} of ${unpaid.sales} sales on ${format(parseISO(unpaid.day), "EEE MMM d")} are still unpaid. Mark who paid in History first.`
+      );
+    }
+  }
   const [{ data: settings, error: settingsError }, { data: customer }] = await Promise.all([
     supabase.from("settings").select("price_per_gallon").single(),
     input.customerId

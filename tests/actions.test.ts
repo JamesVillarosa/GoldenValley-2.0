@@ -29,9 +29,18 @@ describe("saveTransaction validation", () => {
 
   it("rejects a negative walk-in price", async () => {
     const chain = { select: () => chain, single: async () => ({ data: { price_per_gallon: 25 }, error: null }) };
-    db.mockResolvedValue({ from: () => chain });
+    db.mockResolvedValue({ from: () => chain, rpc: async () => ({ data: null, error: null }) });
     const result = await saveTransaction({ customerId: null, driverId: null, gallons: 2, date: "2026-10-23", price: -1 });
     expect(result).toEqual({ ok: false, error: "Price must be 0 or more." });
+  });
+
+  it("refuses today's sale while over 80% of the last day is unpaid", async () => {
+    const rpc = async () => ({ data: { day: "2026-10-22", sales: 10, unpaid: 9 }, error: null });
+    db.mockResolvedValue({ rpc });
+    expect(await saveTransaction(input)).toEqual({
+      ok: false,
+      error: "9 of 10 sales on Thu Oct 22 are still unpaid. Mark who paid in History first.",
+    });
   });
 
   it("rejects editing a sale down to zero gallons", async () => {

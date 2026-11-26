@@ -11,8 +11,8 @@ import { isClosed, manilaToday, stepWorkday } from "@/lib/dates";
 const STEP = "press grid h-11 w-11 shrink-0 place-items-center rounded-pill border border-border bg-surface text-deep-blue";
 
 /** Everything sold on one day, every driver and walk-in together. */
-export function HistoryView({ today }: { today: string }) {
-  const [date, setDate] = useState(today);
+export function HistoryView({ today, start = today }: { today: string; start?: string }) {
+  const [date, setDate] = useState(start);
   const [rows, setRows] = useState<DriverDelivery[] | null>(null);
 
   useEffect(() => {
