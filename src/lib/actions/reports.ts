@@ -126,26 +126,22 @@ export interface Deduction {
   id: string;
   label: string;
   amount: number;
-  kind: "expense" | "bale" | "salary";
+  kind: "expense" | "bale";
 }
 
-/** What a driver paid out of the day's collection: expenses, bale and salary
- * kept. All come off the cash the driver hands over at the end of the day. */
+/** What a driver paid out of the day's collection: expenses and bale. Both
+ * come off the cash the driver hands over at the end of the day. */
 export async function getDriverDeductions(driverId: string, date: string): Promise<Deduction[]> {
   const supabase = await db();
   const [spent, bale] = await Promise.all([
     supabase.from("expenses").select("id, category, amount").eq("driver_id", driverId).eq("spent_on", date),
-    supabase.from("payouts").select("id, amount, kind").eq("driver_id", driverId).eq("period_to", date),
+    supabase.from("payouts").select("id, amount").eq("driver_id", driverId).eq("kind", "advance").eq("period_to", date),
   ]);
   if (spent.error) throw new Error(spent.error.message);
   if (bale.error) throw new Error(bale.error.message);
   return [
     ...(spent.data ?? []).map((e) => ({ id: e.id, label: e.category, amount: Number(e.amount), kind: "expense" as const })),
-    ...(bale.data ?? []).map((p) =>
-      p.kind === "advance"
-        ? { id: p.id, label: "Bale", amount: Number(p.amount), kind: "bale" as const }
-        : { id: p.id, label: "Salary paid", amount: Number(p.amount), kind: "salary" as const }
-    ),
+    ...(bale.data ?? []).map((p) => ({ id: p.id, label: "Bale", amount: Number(p.amount), kind: "bale" as const })),
   ];
 }
 
