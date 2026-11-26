@@ -1,19 +1,21 @@
-/** The daily alarms, Monday to Saturday (Manila time):
- * - "unpaid": from 6:00 am while over 80% of the last day's deliveries are
- *   unpaid; saving a sale for today is refused until they are marked;
- * - "lunch": from 1:00 pm while no sale is logged for today;
- * - "evening": from 6:30 pm until the manager taps "Paid and unpaid checked".
+/** The daily alarms, Monday to Saturday (Manila time), from 1:00 pm:
+ * - "unpaid": while over 80% of the last day's deliveries are unpaid (saving a
+ *   sale for today is refused all day until they are marked);
+ * - "lunch": while no sale is logged for today;
+ * - "evening": from 7:00 pm, except Mondays, until the manager taps
+ *   "Paid and unpaid checked".
  * The same rule runs in SQL (`alarm_due`, `unpaid_locked`) to decide when to push. */
 export type Alarm = "unpaid" | "lunch" | "evening" | null;
 
 /** Over 80% of a day's deliveries unpaid locks the next day. */
 export const isLocked = (sales: number, unpaid: number) => unpaid * 100 > sales * 80;
 
-export function alarmFor(manilaTime: string, closed: boolean, hasSales: boolean, checked: boolean, locked = false): Alarm {
-  if (closed) return null;
-  if (manilaTime >= "06:00" && locked) return "unpaid";
-  if (manilaTime >= "13:00" && !hasSales) return "lunch";
-  if (manilaTime >= "18:30" && !checked) return "evening";
+/** `weekday`: 0 = Sunday (closed), 1 = Monday (no evening alarm). */
+export function alarmFor(manilaTime: string, weekday: number, hasSales: boolean, checked: boolean, locked = false): Alarm {
+  if (weekday === 0 || manilaTime < "13:00") return null;
+  if (locked) return "unpaid";
+  if (!hasSales) return "lunch";
+  if (manilaTime >= "19:00" && weekday !== 1 && !checked) return "evening";
   return null;
 }
 

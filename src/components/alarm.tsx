@@ -9,7 +9,8 @@ import { getAlarmFacts } from "@/lib/actions/alarm";
 import { markChecked } from "@/lib/actions/client";
 import { ALARM_TEXT, alarmFor, isLocked, type Alarm } from "@/lib/alarm";
 import type { UnpaidDay } from "@/lib/actions/alarm";
-import { isClosed, manilaToday } from "@/lib/dates";
+import { parseISO } from "date-fns";
+import { manilaToday } from "@/lib/dates";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 
@@ -32,7 +33,7 @@ export function AlarmGate() {
       const facts = await getAlarmFacts();
       const locked = !!facts.unpaid && isLocked(facts.unpaid.sales, facts.unpaid.unpaid);
       setUnpaid(facts.unpaid);
-      setAlarm(alarmFor(manilaClock(), isClosed(manilaToday()), facts.hasSales, facts.checked, locked));
+      setAlarm(alarmFor(manilaClock(), parseISO(manilaToday()).getDay(), facts.hasSales, facts.checked, locked));
     } catch {
       // Locked or offline: no alarm rather than a broken screen.
     }

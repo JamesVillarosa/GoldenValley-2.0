@@ -1,24 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { alarmFor, isLocked } from "@/lib/alarm";
 
+// 2 = Tuesday, 1 = Monday, 0 = Sunday.
 describe("alarmFor", () => {
   it.each([
-    ["12:59", false, false, false, null],
-    ["13:00", false, false, false, "lunch"],
-    ["13:00", false, true, false, null],
-    ["18:29", false, true, false, null],
-    ["18:30", false, true, false, "evening"],
-    ["18:30", false, true, true, null],
-    ["20:00", false, false, false, "lunch"],
-    ["19:00", true, false, false, null],
-  ])("at %s closed=%s sales=%s checked=%s rings %s", (time, closed, sales, checked, expected) => {
-    expect(alarmFor(time, closed, sales, checked)).toBe(expected);
-  });
-  it("rings unpaid from 6 am over every other alarm, never on Sunday", () => {
-    expect(alarmFor("05:59", false, false, false, true)).toBe(null);
-    expect(alarmFor("06:00", false, true, true, true)).toBe("unpaid");
-    expect(alarmFor("19:00", false, false, false, true)).toBe("unpaid");
-    expect(alarmFor("19:00", true, false, false, true)).toBe(null);
+    ["12:59", 2, false, false, false, null],
+    ["13:00", 2, false, false, false, "lunch"],
+    ["13:00", 2, true, false, false, null],
+    ["18:59", 2, true, false, false, null],
+    ["19:00", 2, true, false, false, "evening"],
+    ["19:00", 2, true, true, false, null],
+    ["19:00", 1, true, false, false, null],
+    ["20:00", 1, false, false, false, "lunch"],
+    ["19:00", 0, false, false, false, null],
+    ["08:00", 2, true, true, true, null],
+    ["13:00", 2, true, true, true, "unpaid"],
+    ["19:00", 0, false, false, true, null],
+  ])("at %s weekday=%s sales=%s checked=%s locked=%s rings %s", (time, weekday, sales, checked, locked, expected) => {
+    expect(alarmFor(time, weekday, sales, checked, locked)).toBe(expected);
   });
   it("locks only above 80% unpaid", () => {
     expect([isLocked(74, 68), isLocked(10, 8), isLocked(10, 9), isLocked(0, 0)]).toEqual([true, false, true, false]);
