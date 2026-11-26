@@ -1,21 +1,27 @@
 /** The daily alarms, Monday to Saturday (Manila time), from 1:00 pm:
  * - "unpaid": while over 80% of the last day's deliveries are unpaid (saving a
  *   sale for today is refused all day until they are marked);
- * - "lunch": while no sale is logged for today;
- * - "evening": from 7:00 pm, except Mondays, until the manager taps
- *   "Paid and unpaid checked".
- * The same rule runs in SQL (`alarm_due`, `unpaid_locked`) to decide when to push. */
+ * - "lunch": until today has `target` customer sales, 4 to 6, picked from the
+ *   date so the manager cannot learn the number;
+ * - "evening": from 7:00 pm, except Mondays, until 30% of today's sales are paid.
+ * The same rule runs in SQL (`alarm_due`) to decide when to push. */
 export type Alarm = "unpaid" | "lunch" | "evening" | null;
 
 /** Over 80% of a day's deliveries unpaid locks the next day. */
 export const isLocked = (sales: number, unpaid: number) => unpaid * 100 > sales * 80;
 
+export interface Today {
+  sales: number;
+  paid: number;
+  target: number;
+}
+
 /** `weekday`: 0 = Sunday (closed), 1 = Monday (no evening alarm). */
-export function alarmFor(manilaTime: string, weekday: number, hasSales: boolean, checked: boolean, locked = false): Alarm {
+export function alarmFor(manilaTime: string, weekday: number, today: Today, locked = false): Alarm {
   if (weekday === 0 || manilaTime < "13:00") return null;
   if (locked) return "unpaid";
-  if (!hasSales) return "lunch";
-  if (manilaTime >= "19:00" && weekday !== 1 && !checked) return "evening";
+  if (today.sales < today.target) return "lunch";
+  if (manilaTime >= "19:00" && weekday !== 1 && today.paid * 10 < today.sales * 3) return "evening";
   return null;
 }
 
@@ -25,10 +31,10 @@ export const ALARM_TEXT = {
     body: "Most of the last day's sales are still unpaid. Mark who paid before logging anything today. This keeps ringing until you do.",
     url: "/history",
   },
-  lunch: { title: "No sales logged yet today", body: "Log today's customers now. This keeps ringing until you do.", url: "/" },
+  lunch: { title: "Log today's customers", body: "Log today's customers now. This keeps ringing until enough are in.", url: "/" },
   evening: {
-    title: "Check paid and unpaid",
-    body: "Mark today's paid and unpaid, then tap Checked. This keeps ringing until you do.",
+    title: "Mark who paid today",
+    body: "Mark today's paid customers. This keeps ringing until you do.",
     url: "/history",
   },
 } as const;

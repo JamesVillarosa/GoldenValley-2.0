@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { manilaToday } from "@/lib/dates";
+import type { Today } from "@/lib/alarm";
 import { safe } from "@/lib/result";
 import { db } from "@/lib/supabase/server";
 
@@ -20,16 +21,18 @@ export async function getUnpaidDay(): Promise<UnpaidDay | null> {
 }
 
 /** Facts behind today's alarms; the phone compares them with its clock. */
-export async function getAlarmFacts(): Promise<{ hasSales: boolean; checked: boolean; unpaid: UnpaidDay | null }> {
+export async function getAlarmFacts(): Promise<{ today: Today; unpaid: UnpaidDay | null }> {
   const supabase = await db();
-  const today = manilaToday();
-  const [sales, check, unpaid] = await Promise.all([
-    supabase.from("transactions").select("id", { count: "exact", head: true }).eq("delivered_on", today),
-    supabase.from("alarm_checks").select("day").eq("day", today).maybeSingle(),
+  const day = manilaToday();
+  const [sales, target, unpaid] = await Promise.all([
+    supabase.from("transactions").select("paid").eq("delivered_on", day).not("customer_id", "is", null).gt("unit_price", 0),
+    supabase.rpc("lunch_target", { p_day: day }),
     getUnpaidDay(),
   ]);
   if (sales.error) throw new Error(sales.error.message);
-  return { hasSales: (sales.count ?? 0) > 0, checked: !!check.data, unpaid };
+  if (target.error) throw new Error(target.error.message);
+  const rows = sales.data ?? [];
+  return { today: { sales: rows.length, paid: rows.filter((r) => r.paid).length, target: Number(target.data) }, unpaid };
 }
 
 /** "Paid and unpaid checked" for today: stops the evening alarm. */
