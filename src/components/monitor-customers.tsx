@@ -2,11 +2,13 @@
 
 import { useDeferredValue, useState } from "react";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
-import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
+import { useRouter } from "next/navigation";
+import { MagnifyingGlass, PencilSimple, Plus, X } from "@phosphor-icons/react/dist/ssr";
+import { CustomerForm } from "@/components/customer-form";
 import type { CustomerActivity } from "@/lib/actions/reports";
 import { gal, peso } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Customer } from "@/lib/supabase/types";
+import type { Customer, Driver } from "@/lib/supabase/types";
 
 const SORTS = {
   gallons: "Most gallons (30 days)",
@@ -18,20 +20,26 @@ type Sort = keyof typeof SORTS;
 const FIELD = "h-11 rounded-md border border-border bg-surface px-3 text-[0.9375rem]";
 
 /** Every customer with filters, for the monitor. Gallons, orders and unpaid
- * count cover the last 30 days. */
+ * count cover the last 30 days. Add and edit open the app's own customer form
+ * in a side panel. */
 export function MonitorCustomers({
   customers,
-  drivers,
+  drivers: driverList,
+  areas: knownAreas,
   activity,
   owesOnly: owesAtStart,
   today,
 }: {
   customers: Customer[];
-  drivers: Record<string, string>;
+  drivers: Driver[];
+  areas: string[];
   activity: Record<string, CustomerActivity>;
   owesOnly: boolean;
   today: string;
 }) {
+  const router = useRouter();
+  const drivers = Object.fromEntries(driverList.map((d) => [d.id, d.name]));
+  const [editing, setEditing] = useState<Customer | "new" | null>(null);
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("");
   const [driver, setDriver] = useState("");
@@ -99,6 +107,14 @@ export function MonitorCustomers({
           <input type="checkbox" checked={owesOnly} onChange={(e) => setOwesOnly(e.target.checked)} className="size-4 accent-[var(--color-deep-blue)]" />
           Owes money
         </label>
+        <button
+          type="button"
+          onClick={() => setEditing("new")}
+          className="press flex h-11 items-center gap-1.5 rounded-pill bg-deep-blue px-5 font-display font-semibold text-white"
+        >
+          <Plus size={16} weight="bold" />
+          Add customer
+        </button>
       </div>
 
       <p className="text-[0.9375rem]">
@@ -124,7 +140,10 @@ export function MonitorCustomers({
               <th className="px-3 py-2.5 text-right font-medium">Orders</th>
               <th className="px-3 py-2.5 text-right font-medium">Unpaid</th>
               <th className="px-3 py-2.5 text-right font-medium">Owes</th>
-              <th className="px-5 py-2.5 font-medium">Next order</th>
+              <th className="px-3 py-2.5 font-medium">Next order</th>
+              <th className="px-3 py-2.5">
+                <span className="sr-only">Edit</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -149,9 +168,19 @@ export function MonitorCustomers({
                   <td className={cn("num px-3 py-2.5 text-right", Number(c.balance) > 0 ? "font-semibold text-danger-ink" : "text-ink-muted")}>
                     {Number(c.balance) > 0 ? peso(c.balance) : "-"}
                   </td>
-                  <td className="num px-5 py-2.5">
+                  <td className="num px-3 py-2.5">
                     {c.expected_next_date ? format(parseISO(c.expected_next_date), "MMM d") : "-"}
                     {daysLate > 0 && <span className="block text-sm font-medium text-danger-ink">{daysLate} {daysLate === 1 ? "day" : "days"} late</span>}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${c.name}`}
+                      onClick={() => setEditing(c)}
+                      className="press grid h-10 w-10 place-items-center rounded-pill text-deep-blue hover:bg-tint"
+                    >
+                      <PencilSimple size={18} />
+                    </button>
                   </td>
                 </tr>
               );
@@ -160,6 +189,37 @@ export function MonitorCustomers({
         </table>
         {shown.length === 0 && <p className="px-5 py-8 text-center text-ink-muted">No customer matches.</p>}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-ink/30" onClick={() => setEditing(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="panel-title"
+            onClick={(e) => e.stopPropagation()}
+            className="h-full w-full max-w-md overflow-y-auto bg-mist px-5 pt-5 pb-10 shadow-xl"
+          >
+            <div className="flex items-center justify-between pb-4">
+              <h2 id="panel-title" className="font-display text-xl font-semibold">
+                {editing === "new" ? "New customer" : `Edit ${editing.name}`}
+              </h2>
+              <button type="button" aria-label="Close" onClick={() => setEditing(null)} className="press grid h-10 w-10 place-items-center rounded-pill">
+                <X size={20} />
+              </button>
+            </div>
+            <CustomerForm
+              key={editing === "new" ? "new" : editing.id}
+              customer={editing === "new" ? undefined : editing}
+              drivers={driverList}
+              areas={knownAreas}
+              onDone={() => {
+                setEditing(null);
+                router.refresh();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

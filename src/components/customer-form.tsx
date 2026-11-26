@@ -17,11 +17,14 @@ export function CustomerForm({
   customer,
   drivers,
   areas,
+  onDone,
 }: {
   /** Places already used by other customers, offered as suggestions. */
   areas: string[];
   customer?: Customer;
   drivers: Driver[];
+  /** Called after save, delete or cancel instead of leaving the page (the monitor's panel). */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState(customer?.name ?? "");
@@ -49,7 +52,8 @@ export function CustomerForm({
         ...pricingInput(pricing),
       });
       toast.success(customer ? "Customer saved" : "Customer added");
-      router.replace(`/customers/${saved.id}`);
+      if (onDone) onDone();
+      else router.replace(`/customers/${saved.id}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save.");
       setBusy(false);
@@ -136,7 +140,7 @@ export function CustomerForm({
       <Button type="submit" disabled={busy} className="mt-2 w-full">
         {busy ? "Saving..." : customer ? "Save changes" : "Add customer"}
       </Button>
-      <Button variant="ghost" onClick={() => router.back()} className="w-full">
+      <Button variant="ghost" onClick={() => (onDone ? onDone() : router.back())} className="w-full">
         Cancel
       </Button>
 
@@ -157,7 +161,8 @@ export function CustomerForm({
               try {
                 await deleteCustomer(customer.id);
                 toast("Customer deleted");
-                router.replace("/customers");
+                if (onDone) onDone();
+                else router.replace("/customers");
               } catch (error) {
                 toast.error(error instanceof Error ? error.message : "Could not delete.");
                 setBusy(false);

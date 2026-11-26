@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { eachDayOfInterval, eachMonthOfInterval, format, parseISO } from "date-fns";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
-import { getAllCustomers } from "@/lib/actions/customers";
+import { getAllCustomers, getAreas } from "@/lib/actions/customers";
 import { getDrivers } from "@/lib/actions/drivers";
 import { getCustomerActivity, getExpenses, getManagerLog, getSalaries, getStats } from "@/lib/actions/reports";
 import { getDriverDeliveries } from "@/lib/actions/transactions";
@@ -97,7 +97,7 @@ async function TodayTab({ q }: { q: Params }) {
           note={peso(unpaid.reduce((s, t) => s + t.gallons * t.unit_price, 0))}
           tone={unpaid.length ? "bad" : undefined}
         />
-        <Figure label="Manager" value={log?.first_entry ?? "No input"} note={`First input · checked ${log?.checked_at ?? "not yet"}`} />
+        <Figure label="First input" value={log?.first_entry ?? "None yet"} note={`${sales.length - unpaid.length} of ${sales.length} marked paid`} />
       </dl>
 
       <div className="flex gap-1">
@@ -275,11 +275,17 @@ async function DashboardTab({ q }: { q: Params }) {
 
 async function CustomersTab({ q }: { q: Params }) {
   const to = manilaToday();
-  const [customers, drivers, activity] = await Promise.all([getAllCustomers(), getDrivers(), getCustomerActivity(shiftDays(to, -29), to)]);
+  const [customers, drivers, areas, activity] = await Promise.all([
+    getAllCustomers(),
+    getDrivers(),
+    getAreas(),
+    getCustomerActivity(shiftDays(to, -29), to),
+  ]);
   return (
     <MonitorCustomers
       customers={customers}
-      drivers={Object.fromEntries(drivers.map((x) => [x.id, x.name]))}
+      drivers={drivers}
+      areas={areas}
       activity={Object.fromEntries(activity.map((a) => [a.customer_id, a]))}
       owesOnly={q.owes === "1"}
       today={to}
