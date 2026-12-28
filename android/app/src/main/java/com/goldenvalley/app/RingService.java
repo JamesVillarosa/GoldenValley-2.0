@@ -23,6 +23,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Asks the server every 10 seconds which alarm is due and rings until the
@@ -65,7 +68,9 @@ public class RingService extends Service {
     }
 
     private void check() {
-        String alarm = fetch();
+        String alarm = fetch(this);
+        // No signal on a holiday the server told us about earlier: stay quiet.
+        if (alarm != null && alarm.equals(OFFLINE) && isHoliday(this)) alarm = null;
         if (alarm == null) {
             stopSelf();
             return;
@@ -76,7 +81,7 @@ public class RingService extends Service {
     }
 
     /** The due alarm, null for none, LOGIN when the PIN session is gone, OFFLINE on no signal. */
-    static String fetch() {
+    static String fetch(Context context) {
         try {
             HttpURLConnection http = (HttpURLConnection) new URL(Alarms.BASE + "/api/alarm").openConnection();
             http.setInstanceFollowRedirects(false);
@@ -90,11 +95,19 @@ public class RingService extends Service {
                 byte[] buf = new byte[1024];
                 for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
                 JSONObject json = new JSONObject(out.toString("UTF-8"));
+                JSONArray days = json.optJSONArray("holidays");
+                if (days != null) context.getSharedPreferences("gv", MODE_PRIVATE).edit().putString("holidays", days.toString()).apply();
                 return json.isNull("alarm") ? null : json.getString("alarm");
             }
         } catch (Exception e) {
             return OFFLINE;
         }
+    }
+
+    /** Today (Manila) is in the holiday list saved from the last answer. */
+    static boolean isHoliday(Context context) {
+        String today = LocalDate.now(ZoneId.of("Asia/Manila")).toString();
+        return context.getSharedPreferences("gv", MODE_PRIVATE).getString("holidays", "").contains("\"" + today + "\"");
     }
 
     static String title(String alarm) {
