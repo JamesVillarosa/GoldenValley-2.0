@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { eachDayOfInterval, eachMonthOfInterval, format, parseISO } from "date-fns";
+import { differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, format, parseISO } from "date-fns";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 import { getHolidays } from "@/lib/actions/alarm";
 import { getAllCustomers, getAreas } from "@/lib/actions/customers";
 import { getDrivers } from "@/lib/actions/drivers";
 import { getCustomerActivity, getExpenses, getManagerLog, getSalaries, getStats } from "@/lib/actions/reports";
 import { getDriverDeliveries } from "@/lib/actions/transactions";
-import { isClosed, lastWorkday, manilaToday, resolveRange, shiftDays, stepWorkday } from "@/lib/dates";
+import { isClosed, lastWorkday, manilaToday, resolveRange, shiftDays, stepWorkday, stoppedOrdering } from "@/lib/dates";
 import { gal, peso } from "@/lib/format";
 import { salaryOf } from "@/lib/salary";
 import { cn } from "@/lib/utils";
@@ -153,20 +153,26 @@ async function DashboardTab({ q }: { q: Params }) {
   const range = resolveRange(str(q.p) ?? "week", str(q.d) as string);
   const before = resolveRange(range.period, range.prev);
   const longView = range.period === "month" || range.period === "year";
-  const [stats, previous, salaries, allExpenses, customers] = await Promise.all([
+  const [stats, previous, salaries, allExpenses, customers, salariesBefore, expensesBefore] = await Promise.all([
     getStats(range.from, range.to, range.unit),
     getStats(before.from, before.to, before.unit),
     getSalaries(range.from, range.to),
     getExpenses(range.from, range.to),
     getAllCustomers(),
+    getSalaries(before.from, before.to),
+    getExpenses(before.from, before.to),
   ]);
   // Monthly bills belong to the month, so short views leave them out (same as the app).
+  const sumExpenses = (list: typeof allExpenses) => list.filter((e) => longView || !e.monthly).reduce((s, e) => s + Number(e.amount), 0);
   const expenses = longView ? allExpenses : allExpenses.filter((e) => !e.monthly);
-  const expenseTotal = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const expenseTotal = sumExpenses(allExpenses);
   const pay = new Map(salaries.map((s) => [s.name, salaryOf(s).total]));
   const driverPay = [...pay.values()].reduce((a, b) => a + b, 0);
   const sales = Number(stats.sales);
   const profit = sales - expenseTotal - driverPay;
+  const profitBefore =
+    Number(previous.sales) - sumExpenses(expensesBefore) - salariesBefore.reduce((s, x) => s + salaryOf(x).total, 0);
+  const profitDiff = profit - profitBefore;
   const diff = Number(stats.gallons) - Number(previous.gallons);
 
   const interval = { start: parseISO(range.from), end: parseISO(range.to) };
@@ -179,6 +185,10 @@ async function DashboardTab({ q }: { q: Params }) {
 
   const byCategory = new Map<string, number>();
   for (const e of expenses) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + Number(e.amount));
+  const stopped = customers
+    .filter((c) => stoppedOrdering(c.expected_next_date, c.computed_interval_days, today))
+    .map((c) => ({ c, away: differenceInCalendarDays(parseISO(today), parseISO(c.expected_next_date!)) + c.computed_interval_days! }))
+    .sort((a, b) => a.away - b.away); // Most recently stopped first: still easiest to win back.
   const owing = customers.filter((c) => Number(c.balance) > 0).sort((a, b) => Number(b.balance) - Number(a.balance));
 
   return (
@@ -195,7 +205,12 @@ async function DashboardTab({ q }: { q: Params }) {
           <Figure label="Sales" value={peso(sales)} note={`${stats.deliveries} deliveries`} />
           <Figure label="Collected" value={peso(sales - Number(stats.unpaid))} />
           <Figure label="Not yet paid" value={peso(stats.unpaid)} tone={Number(stats.unpaid) > 0 ? "bad" : undefined} />
-          <Figure label="You keep" value={peso(profit)} note="Sales - expenses - salaries" tone={profit < 0 ? "bad" : "good"} />
+          <Figure
+            label="Profit"
+            value={peso(profit)}
+            note={`Sales - expenses - salaries · ${profitDiff === 0 ? `same as the ${range.period} before` : `${peso(Math.abs(profitDiff))} ${profitDiff > 0 ? "more" : "less"} than the ${range.period} before (${peso(profitBefore)})`}`}
+            tone={profit < 0 ? "bad" : "good"}
+          />
           <Figure label="Expenses" value={peso(expenseTotal)} />
           <Figure label="Salaries" value={peso(driverPay)} />
           <Figure label="Gallons" value={gal(stats.gallons)} note={diff === 0 ? `Same as the ${range.period} before` : `${gal(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than the ${range.period} before`} />
@@ -253,6 +268,47 @@ async function DashboardTab({ q }: { q: Params }) {
         </section>
       </div>
 
+      <section aria-labelledby="stopped-title">
+        <div className="flex items-baseline justify-between gap-2 pb-3">
+          <h2 id="stopped-title" className="section-title">
+            Stopped ordering
+          </h2>
+          <p className="text-sm text-ink-muted">No order for twice their usual gap. Newest first: call them before they switch stations.</p>
+        </div>
+        <div className="card">
+          {stopped.length ? (
+            <ul className="divide-y divide-border">
+              {stopped.slice(0, 12).map(({ c, away }) => (
+                <li key={c.id} className="flex items-baseline justify-between gap-3 px-5 py-3">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="text-sm text-ink-muted">
+                      usually every {c.computed_interval_days} {c.computed_interval_days === 1 ? "day" : "days"}
+                      {c.area ? ` · ${c.area}` : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="num block font-semibold text-danger-ink">{away} days since last order</span>
+                    {c.phone && (
+                      <a href={`tel:${c.phone}`} className="num text-sm font-medium text-deep-blue">
+                        {c.phone}
+                      </a>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-6 text-center text-ink-muted">Every regular is ordering on time.</p>
+          )}
+          {stopped.length > 12 && (
+            <Link href={href({ tab: "customers", stopped: "1" })} className="block border-t border-border px-5 py-3 text-center font-semibold text-deep-blue">
+              See all {stopped.length} in Customers
+            </Link>
+          )}
+        </div>
+      </section>
+
       <section aria-labelledby="owing-title">
         <div className="flex items-baseline justify-between gap-2 pb-3">
           <h2 id="owing-title" className="section-title">
@@ -290,6 +346,7 @@ async function CustomersTab({ q }: { q: Params }) {
       areas={areas}
       activity={Object.fromEntries(activity.map((a) => [a.customer_id, a]))}
       owesOnly={q.owes === "1"}
+      stoppedOnly={q.stopped === "1"}
       today={to}
     />
   );

@@ -1,4 +1,4 @@
-import { addDays, addMonths, addWeeks, addYears, endOfMonth, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfWeek, startOfYear } from "date-fns";
+import { addDays, differenceInCalendarDays, addMonths, addWeeks, addYears, endOfMonth, endOfWeek, endOfYear, format, parseISO, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 
 // The business runs on Manila time; the server (Vercel) runs on UTC.
 export function manilaToday(): string {
@@ -56,3 +56,8 @@ export function resolveRange(periodParam: string | undefined, dateParam: string 
       return { period, from: iso(anchor), to: iso(anchor), label: iso(anchor) === today ? "Today" : format(anchor, "EEE, MMM d"), prev: stepWorkday(iso(anchor), -1), next: stepWorkday(iso(anchor), 1), unit: "day" };
   }
 }
+
+/** A regular has stopped ordering once the gap since their last order is at
+ * least twice their usual gap: `expected` (last order + gap) is a full gap behind. */
+export const stoppedOrdering = (expected: string | null, gapDays: number | null, today = manilaToday()) =>
+  !!expected && !!gapDays && differenceInCalendarDays(parseISO(today), parseISO(expected)) >= gapDays;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isClosed, lastWorkday, manilaToday, resolveRange, shiftDays, stepWorkday } from "@/lib/dates";
+import { isClosed, lastWorkday, manilaToday, resolveRange, shiftDays, stepWorkday, stoppedOrdering } from "@/lib/dates";
 
 afterEach(() => vi.useRealTimers());
 
@@ -49,5 +49,18 @@ describe("resolveRange", () => {
     vi.useFakeTimers({ now: new Date("2026-10-23T02:00:00Z") });
     const r = resolveRange("decade", "not-a-date");
     expect([r.period, r.from, r.label]).toEqual(["day", "2026-10-23", "Today"]);
+  });
+});
+
+describe("stoppedOrdering", () => {
+  // Orders every 3 days; next order was expected on the 10th.
+  it.each([
+    ["2026-12-12", false],
+    ["2026-12-13", true],
+  ])("on %s is %s", (today, expected) => {
+    expect(stoppedOrdering("2026-12-10", 3, today)).toBe(expected);
+  });
+  it("never flags new customers", () => {
+    expect([stoppedOrdering(null, 3, "2027-01-01"), stoppedOrdering("2026-01-01", null, "2027-01-01")]).toEqual([false, false]);
   });
 });

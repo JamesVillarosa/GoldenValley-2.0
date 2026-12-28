@@ -8,6 +8,7 @@ import { CustomerForm } from "@/components/customer-form";
 import type { CustomerActivity } from "@/lib/actions/reports";
 import { gal, peso } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { stoppedOrdering } from "@/lib/dates";
 import type { Customer, Driver } from "@/lib/supabase/types";
 
 const SORTS = {
@@ -28,6 +29,7 @@ export function MonitorCustomers({
   areas: knownAreas,
   activity,
   owesOnly: owesAtStart,
+  stoppedOnly: stoppedAtStart,
   today,
 }: {
   customers: Customer[];
@@ -35,6 +37,7 @@ export function MonitorCustomers({
   areas: string[];
   activity: Record<string, CustomerActivity>;
   owesOnly: boolean;
+  stoppedOnly: boolean;
   today: string;
 }) {
   const router = useRouter();
@@ -44,7 +47,8 @@ export function MonitorCustomers({
   const [area, setArea] = useState("");
   const [driver, setDriver] = useState("");
   const [owesOnly, setOwesOnly] = useState(owesAtStart);
-  const [sort, setSort] = useState<Sort>(owesAtStart ? "owes" : "gallons");
+  const [stoppedOnly, setStoppedOnly] = useState(stoppedAtStart);
+  const [sort, setSort] = useState<Sort>(owesAtStart ? "owes" : stoppedAtStart ? "late" : "gallons");
   const needle = useDeferredValue(query).trim().toLowerCase();
   const areas = [...new Set(customers.map((c) => c.area).filter((a): a is string => !!a))].sort();
 
@@ -56,7 +60,8 @@ export function MonitorCustomers({
         (!needle || [c.name, c.area, c.address, c.phone].some((v) => v?.toLowerCase().includes(needle))) &&
         (!area || c.area === area) &&
         (!driver || c.driver_id === driver) &&
-        (!owesOnly || Number(c.balance) > 0)
+        (!owesOnly || Number(c.balance) > 0) &&
+        (!stoppedOnly || stoppedOrdering(c.expected_next_date, c.computed_interval_days, today))
     )
     .sort((a, b) =>
       sort === "name"
@@ -106,6 +111,10 @@ export function MonitorCustomers({
         <label className={cn(FIELD, "flex cursor-pointer items-center gap-2 font-medium")}>
           <input type="checkbox" checked={owesOnly} onChange={(e) => setOwesOnly(e.target.checked)} className="size-4 accent-[var(--color-deep-blue)]" />
           Owes money
+        </label>
+        <label className={cn(FIELD, "flex cursor-pointer items-center gap-2 font-medium")}>
+          <input type="checkbox" checked={stoppedOnly} onChange={(e) => setStoppedOnly(e.target.checked)} className="size-4 accent-[var(--color-deep-blue)]" />
+          Stopped ordering
         </label>
         <button
           type="button"
