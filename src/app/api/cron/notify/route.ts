@@ -15,8 +15,10 @@ export async function GET(request: Request) {
   const { error } = await supabase.rpc("recompute_all_customer_schedules");
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
-  // Closed on Sundays: no reminder. (The test button in Settings still sends.)
-  if (isClosed(manilaToday())) return Response.json({ due: 0, sent: 0, closed: true });
+  // Closed on Sundays and holidays: no reminder. (The test button in Settings still sends.)
+  const today = manilaToday();
+  const holiday = await supabase.from("holidays").select("day").eq("day", today).maybeSingle();
+  if (isClosed(today) || holiday.data) return Response.json({ due: 0, sent: 0, closed: true });
 
   return Response.json(await notifyDue(supabase));
 }

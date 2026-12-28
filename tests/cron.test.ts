@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn(async () => ({ error: null }));
-vi.mock("@/lib/supabase/server", () => ({ createServiceClient: () => ({ rpc }) }));
+let holiday: { day: string } | null = null;
+const from = () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: holiday }) }) }) });
+vi.mock("@/lib/supabase/server", () => ({ createServiceClient: () => ({ rpc, from }) }));
 vi.mock("@/lib/push", () => ({ notifyDue: vi.fn(async () => ({ due: 3, sent: 1 })) }));
 
 afterEach(() => vi.useRealTimers());
@@ -28,5 +30,12 @@ describe("cron notify", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-23T02:00:00Z"));
     expect(await (await call("Bearer s3cret")).json()).toEqual({ due: 3, sent: 1 });
+  });
+  it("sends nothing on a holiday", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-23T02:00:00Z"));
+    holiday = { day: "2026-10-23" };
+    expect(await (await call("Bearer s3cret")).json()).toEqual({ due: 0, sent: 0, closed: true });
+    holiday = null;
   });
 });

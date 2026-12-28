@@ -25,3 +25,5 @@ export const addExpense = unwrapped(reports.addExpense);
 export const deleteExpense = unwrapped(reports.deleteExpense);
 export const changePin = unwrapped(auth.changePin);
 export const markChecked = unwrapped(alarm.markChecked);
+export const saveHoliday = unwrapped(alarm.saveHoliday);
+export const deleteHoliday = unwrapped(alarm.deleteHoliday);

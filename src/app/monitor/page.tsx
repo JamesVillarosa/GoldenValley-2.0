@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { eachDayOfInterval, eachMonthOfInterval, format, parseISO } from "date-fns";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { getHolidays } from "@/lib/actions/alarm";
 import { getAllCustomers, getAreas } from "@/lib/actions/customers";
 import { getDrivers } from "@/lib/actions/drivers";
 import { getCustomerActivity, getExpenses, getManagerLog, getSalaries, getStats } from "@/lib/actions/reports";
@@ -10,6 +11,7 @@ import { gal, peso } from "@/lib/format";
 import { salaryOf } from "@/lib/salary";
 import { cn } from "@/lib/utils";
 import { Fresh } from "@/components/fresh";
+import { HolidaysEditor } from "@/components/holidays-editor";
 import { MonitorCustomers } from "@/components/monitor-customers";
 import { PeriodNav } from "@/components/period-nav";
 
@@ -20,6 +22,7 @@ const TABS = [
   { key: "today", label: "Today" },
   { key: "dashboard", label: "Dashboard" },
   { key: "customers", label: "Customers" },
+  { key: "holidays", label: "Holidays" },
 ] as const;
 const STEP = "press grid h-10 w-10 place-items-center rounded-pill border border-border bg-surface text-deep-blue";
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
@@ -293,7 +296,11 @@ async function CustomersTab({ q }: { q: Params }) {
   );
 }
 
-/** Watch-only view for a computer. Nothing here changes data. */
+async function HolidaysTab() {
+  return <HolidaysEditor holidays={await getHolidays()} today={manilaToday()} />;
+}
+
+/** Watch-only view for a computer. Customers and holidays can be edited. */
 export default async function MonitorPage({ searchParams }: PageProps<"/monitor">) {
   const q = await searchParams;
   const tab = TABS.find((t) => t.key === q.tab)?.key ?? "today";
@@ -319,7 +326,7 @@ export default async function MonitorPage({ searchParams }: PageProps<"/monitor"
           Open the app
         </Link>
       </header>
-      {tab === "today" ? <TodayTab q={q} /> : tab === "dashboard" ? <DashboardTab q={q} /> : <CustomersTab q={q} />}
+      {tab === "today" ? <TodayTab q={q} /> : tab === "dashboard" ? <DashboardTab q={q} /> : tab === "customers" ? <CustomersTab q={q} /> : <HolidaysTab />}
     </div>
   );
 }
