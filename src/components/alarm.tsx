@@ -97,7 +97,7 @@ export function AlarmGate() {
               ? `${left}. Go to that day and mark who paid. Today's sales unlock after.`
               : alarm === "lunch"
                 ? "Log today's customers to stop the alarm."
-                : "Mark who paid. It stops once enough are marked."}
+                : "Mark who paid for every driver. It stops once each driver has enough marked."}
           </p>
           {alarm === "unpaid" && (
             <Link href={href} className="press mt-2 flex h-12 w-full items-center justify-center rounded-pill bg-white font-display font-semibold text-danger-ink">

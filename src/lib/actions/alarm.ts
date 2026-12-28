@@ -24,15 +24,27 @@ export async function getUnpaidDay(): Promise<UnpaidDay | null> {
 export async function getAlarmFacts(): Promise<{ today: Today; unpaid: UnpaidDay | null }> {
   const supabase = await db();
   const day = manilaToday();
-  const [sales, target, unpaid] = await Promise.all([
-    supabase.from("transactions").select("paid").eq("delivered_on", day).not("customer_id", "is", null).gt("unit_price", 0),
+  const [sales, target, unpaid, holiday] = await Promise.all([
+    supabase.from("transactions").select("paid, driver_id").eq("delivered_on", day).not("customer_id", "is", null).gt("unit_price", 0),
     supabase.rpc("lunch_target", { p_day: day }),
     getUnpaidDay(),
+    supabase.from("holidays").select("day").eq("day", day).maybeSingle(),
   ]);
   if (sales.error) throw new Error(sales.error.message);
   if (target.error) throw new Error(target.error.message);
+  if (holiday.error) throw new Error(holiday.error.message);
   const rows = sales.data ?? [];
-  return { today: { sales: rows.length, paid: rows.filter((r) => r.paid).length, target: Number(target.data) }, unpaid };
+  const drivers = new Map<string, { sales: number; paid: number }>();
+  for (const r of rows) {
+    const d = drivers.get(r.driver_id) ?? { sales: 0, paid: 0 };
+    d.sales++;
+    if (r.paid) d.paid++;
+    drivers.set(r.driver_id, d);
+  }
+  return {
+    today: { sales: rows.length, target: Number(target.data), drivers: [...drivers.values()], holiday: !!holiday.data },
+    unpaid,
+  };
 }
 
 /** "Paid and unpaid checked" for today: stops the evening alarm. */
