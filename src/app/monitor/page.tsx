@@ -11,7 +11,7 @@ import { gal, peso } from "@/lib/format";
 import { salaryOf } from "@/lib/salary";
 import { cn } from "@/lib/utils";
 import { Fresh } from "@/components/fresh";
-import { HolidaysEditor } from "@/components/holidays-editor";
+import { HolidaysButton } from "@/components/holidays-editor";
 import { MonitorCustomers } from "@/components/monitor-customers";
 import { PeriodNav } from "@/components/period-nav";
 
@@ -22,7 +22,6 @@ const TABS = [
   { key: "today", label: "Today" },
   { key: "dashboard", label: "Dashboard" },
   { key: "customers", label: "Customers" },
-  { key: "holidays", label: "Holidays" },
 ] as const;
 const STEP = "press grid h-10 w-10 place-items-center rounded-pill border border-border bg-surface text-deep-blue";
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
@@ -296,14 +295,11 @@ async function CustomersTab({ q }: { q: Params }) {
   );
 }
 
-async function HolidaysTab() {
-  return <HolidaysEditor holidays={await getHolidays()} today={manilaToday()} />;
-}
-
 /** Watch-only view for a computer. Customers and holidays can be edited. */
 export default async function MonitorPage({ searchParams }: PageProps<"/monitor">) {
   const q = await searchParams;
   const tab = TABS.find((t) => t.key === q.tab)?.key ?? "today";
+  const holidays = await getHolidays();
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pt-6 pb-12 lg:px-8">
@@ -322,11 +318,14 @@ export default async function MonitorPage({ searchParams }: PageProps<"/monitor"
             </Link>
           ))}
         </nav>
-        <Link href="/" className="press rounded-pill bg-tint px-4 py-2 font-display text-sm font-semibold text-deep-blue">
-          Open the app
-        </Link>
+        <div className="flex gap-2">
+          <HolidaysButton holidays={holidays} today={manilaToday()} />
+          <Link href="/" className="press rounded-pill bg-tint px-4 py-2 font-display text-sm font-semibold text-deep-blue">
+            Open the app
+          </Link>
+        </div>
       </header>
-      {tab === "today" ? <TodayTab q={q} /> : tab === "dashboard" ? <DashboardTab q={q} /> : tab === "customers" ? <CustomersTab q={q} /> : <HolidaysTab />}
+      {tab === "today" ? <TodayTab q={q} /> : tab === "dashboard" ? <DashboardTab q={q} /> : <CustomersTab q={q} />}
     </div>
   );
 }
