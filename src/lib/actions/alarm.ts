@@ -68,13 +68,18 @@ export async function getHolidays(): Promise<Holiday[]> {
   return data ?? [];
 }
 
-/** No alarm rings on a holiday; adding the same day again renames it. */
-export const saveHoliday = safe(async (day: string, name: string): Promise<void> => {
+/** No alarm rings on a holiday; adding the same day again renames it.
+ * `oldDay` is the date being edited, removed when the date changes. */
+export const saveHoliday = safe(async (day: string, name: string, oldDay?: string): Promise<void> => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Pick a date.");
   if (!name.trim()) throw new Error("Type the holiday's name.");
   const supabase = await db();
   const { error } = await supabase.from("holidays").upsert({ day, name: name.trim() });
   if (error) throw new Error(error.message);
+  if (oldDay && oldDay !== day) {
+    const old = await supabase.from("holidays").delete().eq("day", oldDay);
+    if (old.error) throw new Error(old.error.message);
+  }
   revalidatePath("/", "layout");
 });
 
