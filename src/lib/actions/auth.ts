@@ -11,8 +11,9 @@ const MAX_FAILS = 5;
 const LOCK_MINUTES = 5;
 
 export async function hasPin(): Promise<boolean> {
-  const { data } = await createServiceClient().from("settings").select("pin_hash").single();
-  return !!data?.pin_hash;
+  const { data, error } = await createServiceClient().from("settings").select("pin_hash").single();
+  // Database down: assume a PIN exists, so the owner is never told to create one.
+  return !!error || !!data.pin_hash;
 }
 
 /** Returns an error message, or redirects home once unlocked. The first PIN
