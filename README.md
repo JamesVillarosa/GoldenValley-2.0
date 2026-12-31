@@ -23,6 +23,7 @@ phone (PWA)  ──Server Actions──▶  Next.js on Vercel  ──service rol
                                    │  proxy.ts: PIN session check         RLS on, no public policies
                                    │  db(): session checked again         schedule + pay logic in SQL
 Vercel Cron ──Bearer CRON_SECRET──▶ /api/cron/notify ──▶ Web Push
+                                   └▶ /api/cron/backup ──▶ private Vercel Blob (31 days) + size warning
 ```
 
 ## Design decisions
@@ -47,6 +48,12 @@ npm run lint
 - CI runs lint, typecheck and tests on every push.
 
 Not yet covered: UI and end-to-end tests (Playwright is the next step) and the Web Push sender.
+
+## Backup and restore
+
+Every morning `/api/cron/backup` saves all tables (except phone push keys) to the private Blob store `golden-valley-backups` as `backups/day-DD.json`, and pushes a warning if the backup fails or the database passes 300 MB (Supabase Free stops writes at 500 MB).
+
+To restore into a new, empty Supabase project: apply `supabase/migrations`, download a file with `npx vercel blob get backups/day-DD.json --access private`, then run `select backup_restore('<contents of "tables">'::jsonb);` as `postgres`. It refuses to run if customers or sales exist.
 
 ## Run locally
 

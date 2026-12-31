@@ -130,3 +130,23 @@ describe("driver pay", () => {
     expect(await pay()).toBe(0); // a double tap pays nothing more
   });
 });
+
+describe("backup", () => {
+  it("restores every table exactly, and refuses to touch live data", async () => {
+    const d = await driver(100, 2);
+    await sell(await customer(d), d, 3, "2026-10-21", false);
+    const dump = async () => (await one<{ d: Record<string, unknown[]> }>("select backup_dump() d"))!.d;
+    const before = await dump();
+    expect(before.customers).toHaveLength(1);
+    expect(before.transactions).toHaveLength(1);
+    expect(before).not.toHaveProperty("push_subscriptions");
+
+    const restore = () => pg.query("select backup_restore($1)", [JSON.stringify(before)]);
+    await expect(restore()).rejects.toThrow("already has customers");
+
+    await pg.exec("truncate transactions, payouts, expenses, customers, drivers, delivery_log cascade");
+    await restore();
+    expect(await dump()).toEqual(before);
+    expect((await one<{ mb: number }>("select db_size_mb() mb"))!.mb).toBeGreaterThan(0);
+  });
+});
