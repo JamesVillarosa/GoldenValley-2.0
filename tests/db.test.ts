@@ -10,8 +10,14 @@ let pg: PGlite;
 
 beforeAll(async () => {
   pg = await PGlite.create({ extensions: { pgcrypto } });
+  // PGlite has no pg_cron, pg_net or Supabase roles: stand-ins, so the migrations still run.
+  await pg.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema cron; create table cron.job_run_details (start_time timestamptz);
+    create function cron.schedule(text, text, text) returns bigint language sql as 'select 1::bigint';
+  `);
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    await pg.exec(readFileSync(`${dir}/${file}`, "utf8"));
+    await pg.exec(readFileSync(`${dir}/${file}`, "utf8").replace(/create extension if not exists pg_(cron|net);/g, ""));
   }
   // Freeze "today" in Manila so results do not depend on when the test runs.
   await pg.exec(`create or replace function manila_today() returns date language sql stable as $$ select date '2026-10-23' $$`);
